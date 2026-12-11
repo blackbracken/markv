@@ -1,5 +1,3 @@
-// Package markdown は、依存パッケージなしの Markdown パーサ（CommonMark / GFM の主要な記法に対応した簡易版）と、
-// 2 つの版の差分の HTML 描画を扱う。ブロックごとに元の Markdown ソースを保持し、差分の対応付けに使う。
 package markdown
 
 import (
@@ -14,9 +12,7 @@ import (
 	"github.com/blackbracken/markv/internal/jsstr"
 )
 
-// Inline はインライン要素。
 type Inline struct {
-	// text / strong / emphasis / delete / code / link / image / break / html / footnoteRef
 	Type     string
 	Value    string
 	Children []*Inline
@@ -26,64 +22,57 @@ type Inline struct {
 	Label    string
 }
 
-// TableRow は表の 1 行。
 type TableRow struct {
 	Source string
 	Raw    []string
 	Cells  [][]*Inline
 }
 
-// Check はタスクリストのチェック状態。
 type Check int
 
 const (
-	NoCheck Check = iota // タスクではない
+	NoCheck Check = iota
 	Unchecked
 	Checked
 )
 
-// ListItem はリストの項目。
 type ListItem struct {
 	Source   string
 	Checked  Check
 	Children []*Block
 }
 
-// Block はブロック要素。Line・EndLine は元の Markdown ソースでの位置（1 始まり。EndLine はその行を含む）。
 type Block struct {
-	// heading / paragraph / code / thematicBreak / blockquote / list / table / html / footnote
 	Type    string
 	Source  string
 	Line    int
 	EndLine int
 
-	Depth   int       // heading
-	Raw     string    // heading, paragraph
-	Inlines []*Inline // heading, paragraph
+	Depth   int
+	Raw     string
+	Inlines []*Inline
 
-	Lang  string // code
-	Value string // code, html
+	Lang  string
+	Value string
 
-	Children []*Block // blockquote, footnote
-	Label    string   // footnote
+	Children []*Block
+	Label    string
 
-	Ordered bool // list
+	Ordered bool
 	Start   int
 	Loose   bool
 	Items   []*ListItem
 
-	Align  []string // table（"left" / "center" / "right" / ""）
+	Align  []string
 	Header *TableRow
 	Rows   []*TableRow
 }
 
-// Definition は参照リンクの定義。
 type Definition struct {
 	URL   string
 	Title string
 }
 
-// Doc は解釈した文書。
 type Doc struct {
 	Blocks []*Block
 }
@@ -135,12 +124,10 @@ var blockTags = func() map[string]bool {
 
 func isBlank(line string) bool { return reBlank.MatchString(line) }
 
-// normalizeLabel は参照リンクのラベルを比較用に正規化する。
 func normalizeLabel(label string) string {
 	return strings.ToLower(reSpaces.ReplaceAllString(jsstr.Trim(label), " "))
 }
 
-// expandTabs は行頭の空白に含まれるタブを 4 桁区切りのスペースに展開する。
 func expandTabs(line string) string {
 	lead := reLeadBlank.FindString(line)
 	if !strings.Contains(lead, "\t") {
@@ -169,7 +156,6 @@ func indentOf(line string) int {
 
 func stripIndent(line string, n int) string { return line[min(n, indentOf(line)):] }
 
-// isHr は区切り線（--- / *** / ___）の行かどうかを返す。
 func isHr(line string) bool {
 	rest := line[min(3, indentOf(line)):]
 	if rest == "" || (rest[0] != '-' && rest[0] != '*' && rest[0] != '_') {
@@ -189,7 +175,6 @@ func isHr(line string) bool {
 	return count >= 3
 }
 
-// frontmatterToCodeBlock は先頭の YAML フロントマターを yaml コードブロックに置き換え、本文と同じように差分を取れるようにする。
 func frontmatterToCodeBlock(source string) string {
 	m := reFrontmatter.FindStringSubmatchIndex(source)
 	if m == nil {
@@ -204,21 +189,16 @@ func frontmatterToCodeBlock(source string) string {
 	return fence + "yaml frontmatter\n" + body + "\n" + fence + "\n" + source[m[1]:]
 }
 
-// -----------------------------------------------------------------------------
-// ブロック
-
 type marker struct {
 	indent  int
 	ordered bool
 	bullet  string
 	delim   string
 	start   int
-	// 項目の内容が始まる桁（続きの行はこれ以上インデントされていれば項目に含まれる）
 	width   int
 	content string
 }
 
-// group は正規表現の n 番目のグループ。一致していなければ ok は false。
 func group(s string, m []int, n int) (string, bool) {
 	if m[2*n] < 0 {
 		return "", false
@@ -267,8 +247,6 @@ func sameList(a, b *marker) bool {
 	return a.bullet == b.bullet
 }
 
-// fenceStart は、コードブロックの開きの行なら正規表現の一致（インデント・記号・情報文字列）を返す。
-// ` の開きの情報文字列に ` を含む行は開きとみなさない。
 func fenceStart(line string) []string {
 	m := reFence.FindStringSubmatch(line)
 	if m == nil || (m[2][0] == '`' && strings.Contains(m[3], "`")) {
@@ -286,11 +264,9 @@ func isHTMLStart(line string, inParagraph bool) bool {
 	if m := reHTMLTag.FindStringSubmatch(line); m != nil && blockTags[strings.ToLower(m[1])] {
 		return true
 	}
-	// 1 行がタグだけの行（段落を中断はしない）
 	return !inParagraph && reHTMLLine.MatchString(line)
 }
 
-// startsBlock は、段落を中断して新しいブロックを始める行かどうかを返す。
 func startsBlock(line string) bool {
 	if reAtx.MatchString(line) || isHr(line) || reQuote.MatchString(line) || isFenceStart(line) || isHTMLStart(line, true) {
 		return true
@@ -325,7 +301,6 @@ func parseFence(lines []string, i int, _ *ctx, _ []int) (*Block, int, bool) {
 	return &Block{Type: "code", Lang: lang, Value: strings.Join(body, "\n"), Source: strings.Join(lines[i:next], "\n")}, next, true
 }
 
-// isFenceClose は、コードブロックを閉じる行（3 つまでのインデント、開きと同じ記号が開きの長さ以上、末尾の空白）かどうかを返す。
 func isFenceClose(line string, ch byte, length int) bool {
 	k := indentOf(line)
 	if k > 3 {
@@ -377,7 +352,7 @@ func parseQuote(lines []string, i int, c *ctx, nos []int) (*Block, int, bool) {
 		if reQuote.MatchString(line) {
 			inner = append(inner, reQuoteStrip.ReplaceAllLiteralString(line, ""))
 		} else if !isBlank(line) && len(inner) > 0 && !isBlank(inner[len(inner)-1]) && !startsBlock(line) {
-			inner = append(inner, line) // 怠惰な継続行
+			inner = append(inner, line)
 		} else {
 			break
 		}
@@ -458,7 +433,6 @@ func parseTable(lines []string, i int, _ *ctx, _ []int) (*Block, int, bool) {
 	}, j, true
 }
 
-// hasLooseBlank は、項目内の空行が「項目直下のブロックの間」にあるか（あればゆるいリスト）を返す。
 func hasLooseBlank(itemLines []string) bool {
 	inFence := false
 	for k, line := range itemLines {
@@ -512,7 +486,7 @@ func parseList(lines []string, i int, c *ctx, nos []int) (*Block, int, bool) {
 			} else if listMarker(line) != nil {
 				break
 			} else if !isBlank(lines[j-1]) && !isBlank(itemLines[len(itemLines)-1]) && !startsBlock(line) {
-				itemLines = append(itemLines, jsstr.Trim(line)) // 怠惰な継続行
+				itemLines = append(itemLines, jsstr.Trim(line))
 			} else {
 				break
 			}
@@ -551,7 +525,7 @@ func parseList(lines []string, i int, c *ctx, nos []int) (*Block, int, bool) {
 			break
 		}
 		if trailing > 0 {
-			loose = true // 項目の間に空行がある
+			loose = true
 		}
 	}
 	return &Block{
@@ -697,7 +671,6 @@ func parseParagraph(lines []string, i int, _ *ctx, _ []int) (*Block, int, bool) 
 	return &Block{Type: "paragraph", Raw: raw, Source: strings.Join(lines[i:j], "\n")}, j, true
 }
 
-// parsers は、行の先頭から順に試すブロックの解釈（入れ子のブロックを解釈するときに parseBlocks から再帰するので init で設定する）
 var parsers []parser
 
 func init() {
@@ -707,15 +680,12 @@ func init() {
 	}
 }
 
-// sliceInts は JavaScript の Array.prototype.slice と同じく、範囲外を切り詰めて部分列を返す。
 func sliceInts(s []int, from, to int) []int {
 	from = min(max(from, 0), len(s))
 	to = min(max(to, from), len(s))
 	return s[from:to]
 }
 
-// parseBlocks はブロックの列を解釈する。nos は各行の元のソースでの行番号
-// （引用やリスト項目の中身を解釈するときは外側から引き継ぐ。nil なら 1 から順に振る）。
 func parseBlocks(lines []string, c *ctx, nos []int) []*Block {
 	if nos == nil {
 		nos = make([]int, len(lines))
@@ -757,9 +727,6 @@ func parseBlocks(lines []string, c *ctx, nos []int) []*Block {
 	return blocks
 }
 
-// -----------------------------------------------------------------------------
-// インライン
-
 var namedEntities = map[string]string{
 	"amp": "&", "lt": "<", "gt": ">", "quot": `"`, "apos": "'", "nbsp": "\u00a0", "copy": "©", "reg": "®",
 	"trade": "™", "hellip": "…", "mdash": "—", "ndash": "–", "times": "×", "larr": "←", "rarr": "→",
@@ -768,7 +735,6 @@ var namedEntities = map[string]string{
 
 var reEntity = regexp.MustCompile(`&(#\d{1,7}|#[xX][0-9a-fA-F]{1,6}|[a-zA-Z][a-zA-Z0-9]{1,31});`)
 
-// decodeEntities は文字参照を文字に戻す。数値参照で表したサロゲートペアも、JavaScript と同じく 1 文字にまとめる。
 func decodeEntities(text string) string {
 	matches := reEntity.FindAllStringSubmatchIndex(text, -1)
 	if matches == nil {
@@ -829,7 +795,6 @@ func backtickRun(src string, k int) int {
 	return n
 }
 
-// findCodeClose は、開きバッククォート列に対応する閉じ列の位置を返す。なければ -1。
 func findCodeClose(src string, from, length int) int {
 	for k := from; k < len(src); {
 		if src[k] != '`' {
@@ -845,7 +810,6 @@ func findCodeClose(src string, from, length int) int {
 	return -1
 }
 
-// findBracketClose は、[ に対応する ] の位置（入れ子・エスケープ・コードを考慮）を返す。なければ -1。
 func findBracketClose(src string, open int) int {
 	depth := 0
 	for k := open; k < len(src); k++ {
@@ -885,7 +849,6 @@ func byteAt(s string, i int) byte {
 	return 0
 }
 
-// parseLinkTarget は [text](url "title")・[text][ref]・[text] の形を解釈する。
 func parseLinkTarget(src string, open int, defs map[string]Definition) *linkTarget {
 	close := findBracketClose(src, open)
 	if close == -1 {
@@ -980,21 +943,16 @@ func decodeRune(s string, i int) (rune, int) {
 	return utf8.DecodeRuneInString(s[i:])
 }
 
-// isPunctEscape は、\ でエスケープできる ASCII の記号かどうかを返す。
 func isPunctEscape(b byte) bool {
 	return (b >= '!' && b <= '/') || (b >= ':' && b <= '@') || (b >= '[' && b <= '`') || (b >= '{' && b <= '~')
 }
 
-// isWordChar は文字・数字かどうかを返す。JavaScript では UTF-16 の符号単位で判定していたため、
-// BMP の外の文字（サロゲートペア）は文字とみなさない。
 func isWordChar(r rune, ok bool) bool {
 	return ok && r < 0x10000 && (unicode.IsLetter(r) || unicode.IsNumber(r))
 }
 
-// isSpaceRune は、文字が空白か（範囲外で文字がなければ空白とみなす）を返す。
 func isSpaceRune(r rune, ok bool) bool { return !ok || jsstr.IsSpace(r) }
 
-// findEmphasisClose は強調の閉じ区切りを探す。同じ長さの区切りを優先し、なければより長い区切りの末尾を使う。
 func findEmphasisClose(src string, from int, ch byte, length int) int {
 	fallback := -1
 	for k := from; k < len(src); k++ {
@@ -1045,7 +1003,6 @@ var (
 	reTrailSpaces = regexp.MustCompile(` +$`)
 )
 
-// canStartBareURL は、URL の自動リンクを始められる直前の文字かどうかを返す。
 func canStartBareURL(src string, i int) bool {
 	r, ok := jsstr.RuneBefore(src, i)
 	if !ok {
@@ -1058,7 +1015,6 @@ func canStartBareURL(src string, i int) bool {
 	return jsstr.IsSpace(r)
 }
 
-// ParseInline はインライン記法を解釈する。
 func ParseInline(src string, defs map[string]Definition) []*Inline {
 	var out []*Inline
 	var text strings.Builder
@@ -1209,7 +1165,6 @@ func ParseInline(src string, defs map[string]Definition) []*Inline {
 					default:
 						node = &Inline{Type: "emphasis", Children: children}
 					}
-					// 開き区切りのうち使わなかった分は文字として残す
 					text.WriteString(strings.Repeat(string(ch), run-length))
 					if run-length > 0 {
 						flush()
@@ -1248,7 +1203,6 @@ func ParseInline(src string, defs map[string]Definition) []*Inline {
 	return out
 }
 
-// PlainText はインライン要素の表示テキストを返す。
 func PlainText(nodes []*Inline) string {
 	var sb strings.Builder
 	for _, node := range nodes {
@@ -1293,10 +1247,8 @@ func resolveInlines(blocks []*Block, defs map[string]Definition) {
 
 var reNewlines = regexp.MustCompile(`\r\n?`)
 
-// NormalizeNewlines は改行を \n にそろえる。
 func NormalizeNewlines(text string) string { return reNewlines.ReplaceAllLiteralString(text, "\n") }
 
-// Parse は Markdown を解釈する。
 func Parse(text string) *Doc {
 	source := frontmatterToCodeBlock(NormalizeNewlines(text))
 	lines := strings.Split(source, "\n")
@@ -1305,7 +1257,6 @@ func Parse(text string) *Doc {
 	}
 	c := &ctx{definitions: map[string]Definition{}}
 	blocks := parseBlocks(lines, c, nil)
-	// 参照リンクの定義は文書の後ろにあることが多いので、ブロックを読み終えてからインラインを解釈する
 	resolveInlines(blocks, c.definitions)
 	return &Doc{Blocks: blocks}
 }

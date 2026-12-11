@@ -20,7 +20,6 @@ func TestFoldsLongUnchangedRuns(t *testing.T) {
 			t.Errorf("missing %s", pattern)
 		}
 	}
-	// 折りたたまない指定
 	if strings.Contains(DiffHTML(strings.Join(lines, "\n"), strings.Join(changed, "\n"), Unlimited), "fold") {
 		t.Error("Unlimited must not fold")
 	}

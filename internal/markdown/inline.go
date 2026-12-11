@@ -7,15 +7,14 @@ import (
 	"github.com/blackbracken/markv/internal/textdiff"
 )
 
-// mark はインライン要素の書式（太字・リンクなど）。トークンごとに外側から順に持つ。
 type mark struct {
-	kind  string // strong / emphasis / delete / link / code
+	kind  string
 	url   string
 	title string
 }
 
 type token struct {
-	t     string // text / break / image / html / fnref
+	t     string
 	value string
 	marks []mark
 	url   string
@@ -24,7 +23,6 @@ type token struct {
 	label string
 }
 
-// Variant は差分の描画の種類（インライン表示・変更前・変更後）。
 type Variant int
 
 const (
@@ -33,12 +31,10 @@ const (
 	VariantNew
 )
 
-// shows は、その種類の変更をこの描画に含めるかを返す（変更前には追加を、変更後には削除を含めない）。
 func (v Variant) shows(t textdiff.ChangeType) bool {
 	return !(t == textdiff.Ins && v == VariantOld) && !(t == textdiff.Del && v == VariantNew)
 }
 
-// Triple は、差分をインライン表示・変更前・変更後の 3 通りに描画した HTML。
 type Triple struct {
 	Inline  string
 	Old     string
@@ -46,7 +42,6 @@ type Triple struct {
 	Changed bool
 }
 
-// add は 3 通りそれぞれに o の HTML を足す（変更の有無はどちらかに変更があれば true）。
 func (t *Triple) add(o Triple) {
 	t.Inline += o.Inline
 	t.Old += o.Old
@@ -54,7 +49,6 @@ func (t *Triple) add(o Triple) {
 	t.Changed = t.Changed || o.Changed
 }
 
-// wrap は 3 通りそれぞれを open と close で囲む。
 func (t Triple) wrap(open, close string) Triple {
 	return Triple{Inline: open + t.Inline + close, Old: open + t.Old + close, New: open + t.New + close, Changed: t.Changed}
 }
@@ -142,7 +136,6 @@ func openTag(m mark) string {
 	case "emphasis":
 		return "<em>"
 	case "delete":
-		// <del> は差分の削除表示に使うので、打ち消し線の書式は <s> で表す
 		return "<s>"
 	case "code":
 		return "<code>"
@@ -186,7 +179,6 @@ func imageHTML(url, alt, title string) string {
 	return `<img src="` + htmlutil.EscapeHTML(src) + `" alt="` + htmlutil.EscapeHTML(alt) + `"` + titleAttr + ">"
 }
 
-// rawHTML は生 HTML を実行させずに、ソースとして見せる。
 func rawHTML(value string) string {
 	return `<code class="raw-html">` + htmlutil.EscapeHTML(value) + "</code>"
 }
@@ -210,7 +202,6 @@ func tokenHTML(t token) string {
 	}
 }
 
-// renderTokens は、書式の入れ子が変わるところでだけタグを開閉しながら、トークン列を HTML にする。
 func renderTokens(tokens []token) string {
 	var sb strings.Builder
 	var stack []mark
@@ -252,7 +243,6 @@ func renderOps(ops []textdiff.Op[token], variant Variant) string {
 	return sb.String()
 }
 
-// RenderInline は差分なしでインライン要素を描画する。
 func RenderInline(nodes []*Inline) string {
 	var sb strings.Builder
 	for _, node := range nodes {
@@ -281,7 +271,6 @@ func RenderInline(nodes []*Inline) string {
 	return sb.String()
 }
 
-// inlineTriple は 2 つのインライン要素列の差分を単語単位で描画する（書式は保つ）。
 func inlineTriple(oldNodes, newNodes []*Inline) Triple {
 	a := flatten(oldNodes, nil, nil)
 	b := flatten(newNodes, nil, nil)

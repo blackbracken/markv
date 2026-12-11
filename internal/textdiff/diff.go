@@ -1,7 +1,5 @@
-// Package textdiff は、系列の差分（Myers のアルゴリズム）と、単語やトークンの列の差分を扱う。
 package textdiff
 
-// ChangeType は差分の種類。
 type ChangeType int
 
 const (
@@ -10,13 +8,11 @@ const (
 	Ins
 )
 
-// Change は、同じ種類の変更が count 個続くことを表す。
 type Change struct {
 	Type  ChangeType
 	Count int
 }
 
-// maxEditDistance は差分の計算量の上限。超えたら「全部削除して全部追加」に縮退する。
 const maxEditDistance = 4000
 
 func push(out []Change, t ChangeType, count int) []Change {
@@ -30,8 +26,6 @@ func push(out []Change, t ChangeType, count int) []Change {
 	return append(out, Change{Type: t, Count: count})
 }
 
-// DiffSeq は Myers の O(ND) アルゴリズムによる系列の差分を返す。
-// 要素は文字列として比較する（呼び出し側で比較用のキーに変換して渡す）。
 func DiffSeq(a, b []string) []Change {
 	start := 0
 	for start < len(a) && start < len(b) && a[start] == b[start] {
@@ -66,7 +60,6 @@ func myers(a, b []string) []Change {
 	max := n + m
 	offset := max + 1
 	v := make([]int32, 2*max+3)
-	// trace[d] は d 回目の探索を始める前の v（k = -d-1 .. d+1 の範囲だけ保存する）
 	var trace [][]int32
 	found := -1
 	limit := min(max, maxEditDistance)
@@ -98,7 +91,6 @@ func myers(a, b []string) []Change {
 		return []Change{{Del, n}, {Ins, m}}
 	}
 
-	// 終点から逆向きにたどって編集列を復元する
 	var reversed []ChangeType
 	x, y := n, m
 	for d := found; d >= 0; d-- {

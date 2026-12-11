@@ -1,5 +1,3 @@
-// markv が生成する HTML で動くスクリプト（ビルド不要のプレーンな JavaScript）。
-// Mermaid は先に読み込まれたグローバル変数 mermaid を使う。
 (() => {
 'use strict';
 
@@ -8,9 +6,6 @@
  * @typedef {{ mermaid: MermaidEntry[], labels: { before: string, after: string } }} PageData
  * @typedef {'added' | 'removed' | 'changed'} Status
  */
-
-// -----------------------------------------------------------------------------
-// タブ・変更箇所ナビゲーション・折りたたみ
 
 const nav = {
   index: -1,
@@ -40,7 +35,6 @@ const nav = {
     const targets = this.targets();
     if (targets.length === 0) return;
     if (this.index < 0) {
-      // まだ移動していなければ、画面上の位置から次（前）の変更を探す
       const offset = (document.querySelector('header.top')?.getBoundingClientRect().bottom ?? 0) + 8;
       const below = targets.findIndex((t) => t.getBoundingClientRect().top > offset);
       if (delta > 0) this.index = below === -1 ? targets.length - 1 : below;
@@ -76,7 +70,6 @@ function setupTabs() {
     const target = event.target;
     if (target instanceof HTMLElement && /^(TEXTAREA|SELECT)$/.test(target.tagName)) return;
     if (target instanceof HTMLInputElement && target.type !== 'checkbox') return;
-    // 数字キーは左から何番目のタブか（1 つの版を表示するページはタブが 2 つ）
     const tab = /^[1-9]$/.test(event.key) ? buttons[Number(event.key) - 1] : undefined;
     if (tab) show(tab.dataset.view ?? 'inline');
     else if (event.key === 'j' || event.key === 'n') nav.go(1);
@@ -96,13 +89,9 @@ function setupToggles() {
     const ctl = button.closest('tbody');
     const fold = ctl?.nextElementSibling;
     if (fold instanceof HTMLElement) fold.hidden = false;
-    // 要素を消すとレビュー指摘の位置（DOM 上の経路）がずれるので、隠すだけにする
     if (ctl instanceof HTMLElement) ctl.hidden = true;
   });
 }
-
-// -----------------------------------------------------------------------------
-// Mermaid: 描画と構造の抽出
 
 function messageOf(error) {
   if (error instanceof Error) return error.message;
@@ -118,14 +107,11 @@ function digitless(value) {
   return value.replace(/\d+/g, '#');
 }
 
-/** ラベルを持つ要素（SVG の text と、HTML ラベルの foreignObject） */
 function labelElements(root) {
   return [...root.querySelectorAll('text, foreignObject')].filter((el) => normalizeText(el.textContent) !== '');
 }
 
 /**
- * データ上の要素と SVG 上の要素を id で対応付ける。
- * mermaid は id に描画ごとの連番を含めるので、完全一致がなければ数字を無視して出現順に対応付ける。
  * @template T
  * @param {T[]} items
  * @param {(item: T) => string} want
@@ -154,12 +140,10 @@ function matchByIds(items, want, candidates) {
   return result;
 }
 
-/** flowchart / state / class / ER / requirement / mindmap など、ノードとエッジを持つ図 */
 function graphModel(type, data, svg, prefix) {
   const nodes = data.nodes;
   const edges = data.edges;
 
-  // 版をまたいで同じノードとみなすためのキー
   const parentOf = new Map();
   for (const e of edges) parentOf.set(String(e.end), String(e.start));
   const labelOf = new Map(nodes.map((n) => [String(n.id), normalizeText(String(n.label ?? n.id))]));
@@ -255,17 +239,13 @@ async function renderSource(text, renderId) {
   if (!svg) return result;
   result.labels = labelElements(svg).map((el) => normalizeText(el.textContent));
   try {
-    // 図の内部データは次の解析で上書きされることがあるので、すぐに必要な情報だけ取り出す
     const diagram = await mermaid.mermaidAPI.getDiagramFromText(text);
     result.model = extractModel(diagram, svg, `${renderId}-`);
   } catch {
-    result.model = null; // 構造を取り出せない図はラベル比較にフォールバックする
+    result.model = null;
   }
   return result;
 }
-
-// -----------------------------------------------------------------------------
-// 差分の計算と色分け
 
 function countsText(name, c) {
   const parts = [];
@@ -275,7 +255,6 @@ function countsText(name, c) {
   return parts.length ? `${name} ${parts.join(' ')}` : null;
 }
 
-/** キーで対応付けて、追加・削除・変更（sig が違う）を判定する */
 function diffKeyed(before, after) {
   const b = new Map();
   for (const item of before) if (!b.has(item.key)) b.set(item.key, item);
@@ -302,7 +281,6 @@ function diffKeyed(before, after) {
   return result;
 }
 
-/** 系列の LCS。各要素が両方に残ったかを返す */
 function lcs(a, b) {
   const n = a.length;
   const m = b.length;
@@ -423,7 +401,6 @@ function seqDiff(before, after) {
   );
   const beforeStatus = new Map();
   const afterStatus = new Map();
-  // 同じ送受信者の削除・追加が対になっていれば「変更」とみなす
   const removed = before.messages.filter((_, i) => !keep.a[i]);
   const added = after.messages.filter((_, i) => !keep.b[i]);
   const counts = { added: 0, removed: 0, changed: 0 };
@@ -454,7 +431,6 @@ function seqDiff(before, after) {
       for (const el of byDataId.get(`i${index}`) ?? []) {
         if (el.tagName === 'line' || el.tagName === 'path') {
           paintLine(el, status);
-          // メッセージ文は線の直前に並ぶ text.messageText
           for (let prev = el.previousElementSibling; prev?.classList.contains('messageText'); prev = prev.previousElementSibling) {
             paintLabel(prev, status);
           }
@@ -482,7 +458,6 @@ function seqDiff(before, after) {
   };
 }
 
-/** 構造を取り出せない図向け: ラベル文字列の多重集合を比べる簡易差分 */
 function labelDiff(before, after) {
   const unmatched = (from, against) => {
     const pool = new Map();
@@ -518,9 +493,6 @@ function computeDiff(before, after) {
   return labelDiff(before.labels, after.labels);
 }
 
-// -----------------------------------------------------------------------------
-// 配置
-
 let placeCounter = 0;
 
 function el(tag, className, textContent) {
@@ -534,7 +506,6 @@ function figure(rendered, source, paint, caption, className) {
   const fig = el('figure', `mm-fig ${className}`.trim());
   if (caption) fig.append(el('figcaption', undefined, caption));
   if (rendered.svg) {
-    // 同じ図を複数のビューに置くので、SVG 内の id が衝突しないよう描画 id を置き換える
     const placeId = `${rendered.renderId}p${placeCounter++}`;
     const box = el('div', 'mm-svg');
     box.innerHTML = rendered.svg.split(rendered.renderId).join(placeId);
@@ -583,7 +554,7 @@ function placeSlot(slot, prep, data) {
     const details = el('details', 'mm-source-diff');
     details.append(el('summary', undefined, 'Mermaid ソースの差分'));
     const body = el('div');
-    body.innerHTML = entry.sourceDiffHtml; // CLI がエスケープ済みで生成した HTML
+    body.innerHTML = entry.sourceDiffHtml;
     details.append(body);
     slot.append(details);
   }
@@ -597,7 +568,6 @@ async function prepare(index, entry) {
   return { entry, before, after, diff };
 }
 
-/** Mermaid を読み込めなかったときは、図のソースをそのまま見せる */
 function showSourcesOnly(slots, data) {
   for (const slot of slots) {
     const entry = data.mermaid[Number(slot.dataset.mm)];
@@ -639,7 +609,6 @@ async function setupMermaid(data) {
     }
   }
   document.body.dataset.mermaid = 'done';
-  // レビュー指摘（review.js）が図の中のハイライトを復元するための合図
   document.dispatchEvent(new CustomEvent('markv:mermaid-ready'));
 }
 

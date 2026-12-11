@@ -1,6 +1,3 @@
-// markv のレビュー指摘機能（ビルド不要のプレーンな JavaScript）。
-// 差分の画面でテキストを選択して指摘をつけ、指摘と該当箇所を AI エージェント向けのプロンプトとして書き出す。
-// 指摘はこのブラウザの localStorage にだけ保存し、外部には送信しない。
 (() => {
 'use strict';
 
@@ -25,26 +22,17 @@
  *   mode: 'diff' | 'view', file: string, oldPath: string, from: CommitRef | null, to: CommitRef | null,
  *   oldSource: string | null, newSource: string | null, storageKey: string,
  * }} ReviewData
- * mode が view のページは 1 つの版をそのまま表示する。その版は to（変更後）として扱う
  */
 
 const VIEWS = ['inline', 'split', 'source'];
 
-/** 変更前にしかない内容を表す要素 */
 const OLD_MARK = 'del.d, .ln-del, .li-removed, .tr-removed, .blk-removed, .mm-before, .mm-removed';
-/** 変更後にしかない内容を表す要素 */
 const NEW_MARK = 'ins.a, .ln-ins, .li-added, .tr-added, .blk-added, .mm-after, .mm-added';
-/** 選択テキストに含めない要素（行番号・バッジ・見出し的な補足など） */
 const SKIP_TEXT =
   'td.no, .badge, .fold-ctl, style, script, figcaption, .mm-summary, .mm-error, [hidden], details.mm-source-diff > summary';
-/** 空白だけのテキストを無視する親要素（HTML の整形用の改行など） */
 const LAYOUT_PARENT =
   'section, .row, .cell, .md, ul, ol, table, thead, tbody, tr, blockquote, figure, svg, g, .mm-slot, .mm-pair, .mm-svg';
-/** 選択テキストを組み立てるときに改行で区切る単位 */
 const BLOCKISH = 'p, li, h1, h2, h3, h4, h5, h6, .ln, tr, pre, text, foreignObject, .footnote-def';
-
-// -----------------------------------------------------------------------------
-// 小さな道具
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -65,15 +53,10 @@ function closestElement(node) {
   return node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
 }
 
-/**
- * ソース表の行で、変更後の行番号が入っているセルの位置。
- * 差分の表は「変更前の番号・変更前・変更後の番号・変更後」、1 つの版の表は「番号・内容」の並び
- */
 function newNoCell(tr) {
   return tr.cells.length === 2 ? 0 : 2;
 }
 
-/** FNV-1a（内容が変わったかどうかの判定用） */
 function hashText(text) {
   let hash = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) {
@@ -83,7 +66,6 @@ function hashText(text) {
   return (hash >>> 0).toString(16).padStart(8, '0');
 }
 
-/** "12-19" → [12, 19] */
 function parseRange(value) {
   const match = /^(\d+)-(\d+)$/.exec(value ?? '');
   return match ? [Number(match[1]), Number(match[2])] : null;
@@ -103,9 +85,6 @@ function rangeText(range) {
 function truncate(text, max) {
   return text.length > max ? `${text.slice(0, max)}…` : text;
 }
-
-// -----------------------------------------------------------------------------
-// DOM 上の位置（再読み込み後にハイライトを復元するために使う）
 
 function pathOf(node, root) {
   const path = [];
@@ -127,10 +106,6 @@ function nodeAt(root, path) {
   return node;
 }
 
-// -----------------------------------------------------------------------------
-// 選択範囲 → 指摘の位置
-
-/** 範囲に含まれる、画面に表示されているテキストを切り出す */
 function textPieces(range) {
   const root = range.commonAncestorContainer;
   const nodes = [];
@@ -156,15 +131,10 @@ function textPieces(range) {
   return pieces;
 }
 
-/**
- * テキストの断片が、変更前・変更後のどちらにあるものかを判定する。
- * kind: eq は両方にある内容、del は変更前にしかない内容、ins は変更後にしかない内容
- */
 function classifyPiece(piece, isSourceView) {
   const td = piece.el.closest('table.sd td');
   if (td instanceof HTMLTableCellElement) {
     const tr = /** @type {HTMLTableRowElement} */ (td.parentElement);
-    // Mermaid ソースの差分の行番号は図の中での行番号なので、ファイルの行番号としては使わない
     const lineNo = (index) => {
       const value = Number(tr.cells[index]?.textContent);
       return isSourceView && value > 0 ? value : null;
@@ -191,7 +161,6 @@ function classifyPiece(piece, isSourceView) {
   return { ...piece, column, kind, row, tr: null, oldNo: null, newNo: null };
 }
 
-/** 断片をつないで選択テキストにする（段落や行の境目は改行、表のセルの境目は「 | 」） */
 function joinPieces(pieces) {
   let out = '';
   let prevBlock = null;
@@ -215,7 +184,6 @@ function joinPieces(pieces) {
     .trim();
 }
 
-/** 描画結果と Markdown ソースを突き合わせるために、記法の記号や空白を取り除く */
 function squash(text) {
   return text
     .normalize('NFKC')
@@ -223,7 +191,6 @@ function squash(text) {
     .toLowerCase();
 }
 
-/** ブロックの行範囲のうち、選択テキストが書かれている行に絞り込む（見つからなければブロック全体） */
 function narrow(lines, block, quote) {
   if (!block || !quote) return block;
   let joined = '';
@@ -246,7 +213,6 @@ function narrow(lines, block, quote) {
   return found ?? block;
 }
 
-/** 指定行の時点での見出しの階層（一覧で指摘の場所を示すのに使う） */
 function headingPath(lines, lineNo) {
   const levels = [];
   let fence = null;
@@ -275,7 +241,6 @@ function headingPath(lines, lineNo) {
   return levels.filter(Boolean);
 }
 
-/** 変更後に存在しない内容について、変更後で直前にある行の番号（なければ 0 = ファイルの先頭） */
 function previousNewLine(view, element, isSourceView) {
   if (!element) return 0;
   const candidates = [...view.querySelectorAll(isSourceView ? 'table.sd tr' : '.row')];
@@ -289,17 +254,13 @@ function previousNewLine(view, element, isSourceView) {
   return 0;
 }
 
-/**
- * 選択範囲から、指摘の位置（変更前・変更後の行番号、選択テキスト、該当箇所の抜粋）を求める
- * @returns {ReviewLocation | null}
- */
+/** @returns {ReviewLocation | null} */
 function locate(range, docs) {
   const view = closestElement(range.startContainer)?.closest('main .view');
   if (!(view instanceof HTMLElement) || closestElement(range.endContainer)?.closest('main .view') !== view) return null;
   const viewName = view.dataset.view ?? 'inline';
   const isSourceView = viewName === 'source';
   let pieces = textPieces(range).map((piece) => classifyPiece(piece, isSourceView));
-  // 左右に並んだ表示では、選択を始めた側の列だけを対象にする
   const column = pieces.find((p) => p.column)?.column;
   if (column) pieces = pieces.filter((p) => !p.column || p.column === column);
   if (!pieces.some((p) => p.text.trim() !== '')) return null;
@@ -320,7 +281,6 @@ function locate(range, docs) {
     if (side !== 'new') oldFocus = lineRange(oldPieces, 'oldNo');
     if (side !== 'old') newFocus = lineRange(newPieces, 'newNo');
     oldBlock = oldFocus;
-    // 変更前の行を選んだときは、同じ行に並んでいる変更後の行を対応位置とする（一覧の並び順に使う）
     newBlock = newFocus ?? lineRange(pieces, 'newNo');
   } else {
     const rowRange = (p, attr) => parseRange(p.row?.getAttribute(attr));
@@ -372,27 +332,19 @@ function rangeFromAnchor(anchor) {
     const range = document.createRange();
     range.setStart(start, anchor.startOffset);
     range.setEnd(end, anchor.endOffset);
-    // 再生成で内容が変わっていれば別の場所を指してしまうので、テキストが一致するときだけ使う
     return hashText(range.toString()) === anchor.textHash ? range : null;
   } catch {
     return null;
   }
 }
 
-// -----------------------------------------------------------------------------
-// 指摘の表示用テキスト
-
-/**
- * 指摘の対象（コミットと行番号）。変更前にしかない内容（削除された内容など）への指摘だけ、変更前のコミットで示す
- * @param {{ from: string, to: string }} names
- */
+/** @param {{ from: string, to: string }} names */
 function targetLabel(c, names) {
   return c.side === 'old'
     ? `${names.from} ${rangeText(c.oldFocus ?? c.oldBlock)}`
     : `${names.to} ${rangeText(c.newFocus ?? c.newBlock)}`;
 }
 
-/** 対象のコミットでの選択テキスト */
 function quoteOf(c) {
   return c.side === 'old' ? c.quoteOld : c.quoteNew;
 }
@@ -410,9 +362,6 @@ function sortComments(comments) {
   return [...comments].sort((a, b) => sortKey(a) - sortKey(b) || a.created - b.created);
 }
 
-// -----------------------------------------------------------------------------
-// プロンプトの組み立て
-
 function longestRun(text, ch) {
   let longest = 0;
   let current = 0;
@@ -423,14 +372,13 @@ function longestRun(text, ch) {
   return longest;
 }
 
-/** 中身にフェンスがあっても崩れないコードブロック */
 function fenced(text, info = '') {
   const fence = '`'.repeat(Math.max(3, longestRun(text, '`') + 1));
   return [`${fence}${info}`, text, fence];
 }
 
 /**
- * @param {ReviewComment[]} comments 表示順に並べた指摘
+ * @param {ReviewComment[]} comments
  * @param {ReviewData} review
  */
 function buildPrompt(comments, review) {
@@ -462,16 +410,13 @@ function buildPrompt(comments, review) {
   return `${out.join('\n')}\n`;
 }
 
-// -----------------------------------------------------------------------------
-// 保存
-
 function openStore(key) {
   let storage = null;
   try {
     storage = window.localStorage;
     storage.getItem(key);
   } catch {
-    storage = null; // 使えない環境では、開いている間だけ保持する
+    storage = null;
   }
   const isRange = (v) => v === null || (Array.isArray(v) && v.length === 2 && v.every(Number.isFinite));
   const valid = (c) =>
@@ -498,15 +443,10 @@ function openStore(key) {
       try {
         if (comments.length === 0) storage?.removeItem(key);
         else storage?.setItem(key, JSON.stringify(comments));
-      } catch {
-        // 容量超過などで保存できなくても、表示中の指摘はそのまま使える
-      }
+      } catch {}
     },
   };
 }
-
-// -----------------------------------------------------------------------------
-// 画面
 
 function revealRange(range) {
   for (const node of [range.startContainer, range.endContainer]) {
@@ -534,7 +474,6 @@ function setup() {
   const countLabel = document.getElementById('comment-count');
   if (!review || !toggleButton) return;
   const names = commitNames(review);
-  // 差分のページでは、選択した内容が変更前・変更後のどちらのものかを色で示す（1 つの版のページでは示さない）
   const quoteClass = (c) => (review.mode === 'view' ? 'cm-quote' : `cm-quote side-${c.side}`);
 
   const docs = { oldLines: (review.oldSource ?? '').split('\n'), newLines: (review.newSource ?? '').split('\n') };
@@ -549,11 +488,9 @@ function setup() {
   let pending = null;
   let anchorsSettled = false;
 
-  // ---- 選択範囲に出るボタン
   const addButton = button('＋ 指摘', 'cm-ui cm-add', '選択したテキストに指摘を追加 (c)');
   addButton.hidden = true;
 
-  // ---- 指摘の入力
   const editor = el('div', 'cm-ui cm-editor');
   editor.hidden = true;
   editor.setAttribute('role', 'dialog');
@@ -570,7 +507,6 @@ function setup() {
   editorActions.append(editorCancel, editorExport, editorSave);
   editor.append(editorLoc, editorQuote, editorText, editorActions);
 
-  // ---- 指摘の一覧
   const panel = el('aside', 'cm-ui cm-panel');
   panel.hidden = true;
   panel.setAttribute('aria-label', '指摘');
@@ -584,7 +520,6 @@ function setup() {
     panelHead.append(warn);
   }
   panelHead.append(panelClose);
-  // 指摘がないときは、文章ではなく「テキストを選ぶと＋が出る」様子の図で使い方を示す
   const emptyNote = el('div', 'cm-empty');
   emptyNote.setAttribute('role', 'img');
   emptyNote.setAttribute('aria-label', 'テキストを選択して指摘を追加');
@@ -600,7 +535,6 @@ function setup() {
   panelFoot.append(panelExport, panelClear);
   panel.append(panelHead, emptyNote, list, panelFoot);
 
-  // ---- 書き出し
   const modal = el('div', 'cm-ui cm-modal');
   modal.hidden = true;
   const dialog = el('div', 'cm-dialog');
@@ -622,7 +556,6 @@ function setup() {
 
   document.body.append(addButton, editor, panel, modal);
 
-  // ---- 描画
   function updateHighlights() {
     if (!highlights) return;
     const normal = [];
@@ -744,7 +677,6 @@ function setup() {
     window.scrollTo({ top: window.scrollY + rect.top - header - 48, behavior: 'smooth' });
   }
 
-  // ---- 選択と入力
   function hideAddButton() {
     addButton.hidden = true;
   }
@@ -809,7 +741,6 @@ function setup() {
     if (first) setPanel(true);
   }
 
-  /** 入力中の指摘を保存せずに、その 1 件だけのプロンプトとして書き出す（入力欄は開いたまま残す） */
   function exportEditor() {
     const body = editorText.value.trim();
     if (!pending || body === '') {
@@ -819,7 +750,7 @@ function setup() {
     showExport(buildPrompt([{ ...pending.location, body }], review));
   }
 
-  addButton.addEventListener('mousedown', (event) => event.preventDefault()); // 選択を解除させない
+  addButton.addEventListener('mousedown', (event) => event.preventDefault());
   addButton.addEventListener('click', openEditor);
   editorSave.addEventListener('click', saveEditor);
   editorExport.addEventListener('click', exportEditor);
@@ -843,7 +774,6 @@ function setup() {
   });
   window.addEventListener('resize', hideAddButton);
 
-  // ハイライトされたテキストをクリックしたら、その指摘を一覧で示す
   document.addEventListener('click', (event) => {
     if (!(event.target instanceof Element) || event.target.closest('.cm-ui, button, a, summary, input')) return;
     if (!document.getSelection()?.isCollapsed) return;
@@ -860,7 +790,6 @@ function setup() {
     }
   });
 
-  // ---- 一覧と書き出し
   function showExport(text) {
     exportText.value = text;
     modal.hidden = false;
@@ -869,7 +798,6 @@ function setup() {
 
   function closeExport() {
     modal.hidden = true;
-    // 入力中の指摘から書き出したときは、続けて保存やキャンセルができるように入力欄へ戻す
     if (!editor.hidden) editorText.focus({ preventScroll: true });
   }
 
@@ -879,7 +807,6 @@ function setup() {
     showExport(buildPrompt(sorted, review));
   }
 
-  /** 結果はボタンの表示を一時的に変えて示す */
   function flash(target, label) {
     const original = target.dataset.label ?? target.textContent ?? '';
     target.dataset.label = original;
@@ -949,7 +876,6 @@ function setup() {
     }
   });
 
-  // ---- 保存されていた指摘のハイライトを復元する（Mermaid の図は描画が終わってから）
   function restoreAnchors() {
     for (const c of comments) {
       if (ranges.has(c.id) || c.docHash !== docHash) continue;

@@ -30,7 +30,6 @@ func assertNoMatch(t *testing.T, s, pattern string) {
 	}
 }
 
-// eventAttr は、実際に解釈される HTML 属性としてイベントハンドラが入っているかを調べる
 const eventAttr = `(?i)<[^>]*\son\w+\s*=`
 
 func TestParagraphWordDiff(t *testing.T) {

@@ -2,12 +2,6 @@ package textdiff
 
 import "unicode"
 
-// SegmentWords は文章を単語単位に分割する。
-//
-// Unicode の単語境界の規則（UAX #29）に、ICU と同じ調整（ハングルの音節の扱い）を加えたもの。
-// 日本語は空白で区切られず、辞書なしでは単語に区切れないため、漢字・ひらがな・カタカナは 1 文字ずつにする。
-// 1 文字ずつにしても、差分の後処理（cleanup）が変更に挟まれた短い一致を変更側に吸収するので、
-// 細切れの表示にはならず、変わった文字だけが強調される。
 func SegmentWords(text string) []string {
 	if text == "" {
 		return nil
@@ -45,19 +39,14 @@ const (
 	wbNumeric
 	wbExtendNumLet
 	wbWSegSpace
-	// ハングルの音節。連続はまとめるが、ほかの文字とはつなげない（ICU と同じ）
 	wbHangulSyllable
 )
 
-// unit は、基底の文字と、それに続く結合文字など（Extend / Format / ZWJ）をまとめたもの（WB4）
 type unit struct {
-	start int
-	class wbClass
-	// 基底の文字の直後に結合文字などが続いているか
-	extended bool
-	// 最後の文字が ZWJ か（WB3c）
-	endsWithZWJ bool
-	// 基底の文字が絵文字か（WB3c）
+	start        int
+	class        wbClass
+	extended     bool
+	endsWithZWJ  bool
 	pictographic bool
 }
 
@@ -84,7 +73,6 @@ func isMidLetterQ(c wbClass) bool { return c == wbMidLetter || c == wbMidNumLet 
 
 func isMidNumQ(c wbClass) bool { return c == wbMidNum || c == wbMidNumLet || c == wbSingleQuote }
 
-// isWordBoundary は units[i] の直前で区切るかどうかを返す。
 func isWordBoundary(units []unit, i int) bool {
 	prev, cur := units[i-1], units[i]
 	a, b := prev.class, cur.class
@@ -95,25 +83,21 @@ func isWordBoundary(units []unit, i int) bool {
 		return units[k].class
 	}
 
-	// WB3〜WB3b: 改行
 	if a == wbCR && b == wbLF && !prev.extended {
 		return false
 	}
 	if a == wbCR || a == wbLF || a == wbNewline || b == wbCR || b == wbLF || b == wbNewline {
 		return true
 	}
-	// WB3c: ZWJ の後の絵文字
 	if prev.endsWithZWJ && cur.pictographic {
 		return false
 	}
-	// WB3d: 空白の連続
 	if a == wbWSegSpace && b == wbWSegSpace && !prev.extended {
 		return false
 	}
 	if a == wbHangulSyllable && b == wbHangulSyllable && !prev.extended {
 		return false
 	}
-	// WB5〜WB7c: 文字の連続
 	if isAHLetter(a) && isAHLetter(b) {
 		return false
 	}
@@ -132,7 +116,6 @@ func isWordBoundary(units []unit, i int) bool {
 	if a == wbDoubleQuote && b == wbHebrewLetter && at(i-2) == wbHebrewLetter {
 		return false
 	}
-	// WB8〜WB12: 数字
 	if (a == wbNumeric || isAHLetter(a)) && b == wbNumeric {
 		return false
 	}
@@ -145,14 +128,12 @@ func isWordBoundary(units []unit, i int) bool {
 	if isMidNumQ(a) && b == wbNumeric && at(i-2) == wbNumeric {
 		return false
 	}
-	// WB13a・WB13b: 連結子（_ など）。カタカナは 1 文字ずつにするので、WB13 とカタカナとの連結は適用しない
 	if (isAHLetter(a) || a == wbNumeric || a == wbExtendNumLet) && b == wbExtendNumLet {
 		return false
 	}
 	if a == wbExtendNumLet && (isAHLetter(b) || b == wbNumeric) {
 		return false
 	}
-	// WB15・WB16: 国旗（地域指示子は 2 つずつ組にする）
 	if a == wbRegionalIndicator && b == wbRegionalIndicator {
 		count := 0
 		for k := i - 1; k >= 0 && units[k].class == wbRegionalIndicator; k-- {
@@ -192,7 +173,7 @@ func wordBreakClass(r rune) wbClass {
 	case 0x66b:
 		return wbNumeric
 	case 0x3031, 0x3032, 0x3033, 0x3034, 0x3035, 0x309b, 0x309c, 0x30a0, 0x30fc, 0xff70:
-		return wbOther // 長音符などのカタカナの一部
+		return wbOther
 	}
 	switch {
 	case r >= 0x2000 && r <= 0x2006:
@@ -212,7 +193,6 @@ func wordBreakClass(r rune) wbClass {
 	case unicode.Is(unicode.Pc, r):
 		return wbExtendNumLet
 	case unicode.Is(unicode.Han, r), unicode.Is(unicode.Ideographic, r), unicode.Is(unicode.Hiragana, r), unicode.Is(unicode.Katakana, r), isComplexContext(r):
-		// 辞書なしでは単語に区切れないので、1 文字ずつにする
 		return wbOther
 	case unicode.Is(unicode.Hebrew, r) && unicode.IsLetter(r):
 		return wbHebrewLetter
@@ -224,12 +204,10 @@ func wordBreakClass(r rune) wbClass {
 	return wbOther
 }
 
-// isComplexContext は、タイ語など単語の区切りに辞書が必要な文字かどうかを返す。
 func isComplexContext(r rune) bool {
 	return unicode.In(r, unicode.Thai, unicode.Lao, unicode.Myanmar, unicode.Khmer, unicode.Tai_Le, unicode.New_Tai_Lue, unicode.Tai_Tham, unicode.Tai_Viet)
 }
 
-// isExtendedPictographic は絵文字（Extended_Pictographic）かどうかを返す。
 func isExtendedPictographic(r rune) bool {
 	for _, rg := range pictographicRanges {
 		if r < rg[0] {
@@ -242,7 +220,6 @@ func isExtendedPictographic(r rune) bool {
 	return false
 }
 
-// pictographicRanges は Unicode の emoji-data.txt の Extended_Pictographic（昇順）
 var pictographicRanges = [][2]rune{
 	{0x00a9, 0x00a9}, {0x00ae, 0x00ae}, {0x203c, 0x203c}, {0x2049, 0x2049}, {0x2122, 0x2122}, {0x2139, 0x2139},
 	{0x2194, 0x2199}, {0x21a9, 0x21aa}, {0x231a, 0x231b}, {0x2328, 0x2328}, {0x2388, 0x2388}, {0x23cf, 0x23cf},

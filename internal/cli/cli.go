@@ -1,4 +1,3 @@
-// Package cli は markv の引数の解析と全体の流れを扱う。
 package cli
 
 import (
@@ -50,12 +49,10 @@ const usage = `使い方: markv [オプション] <file> [from] [to]
   markv -w docs/design.md                 # HEAD と作業ツリーの差分（未コミットの変更）
   markv -w docs/design.md main~5          # main~5 と作業ツリーの差分`
 
-// target は何を表示するか（view: 作業ツリーのファイルをそのまま表示、diff: 2 つの版の差分）。
 type target struct {
 	diff    bool
 	fromRef string
-	// 空なら作業ツリーと比較する
-	toRef string
+	toRef   string
 }
 
 type options struct {
@@ -107,19 +104,14 @@ func optionLabel(spec *optionSpec) string {
 	return "--" + spec.name
 }
 
-// parsedArgs は解析した引数。
 type parsedArgs struct {
-	// 指定された、値を取らないオプション
-	flags map[string]bool
-	// 値を取るオプションの値
+	flags       map[string]bool
 	values      map[string]string
 	positionals []string
 }
 
-// parseArgs は引数を解析する。オプションと位置引数は混ぜて書ける。-- 以降はすべて位置引数として扱う。
 func parseArgs(argv []string) (*parsedArgs, error) {
 	args := &parsedArgs{flags: map[string]bool{}, values: map[string]string{}}
-	// nextValue は、値を取るオプションの値として次の引数を使う。
 	nextValue := func(spec *optionSpec, i *int) error {
 		if *i+1 >= len(argv) {
 			return fmt.Errorf("オプション %s の値が指定されていません", optionLabel(spec))
@@ -156,7 +148,6 @@ func parseArgs(argv []string) (*parsedArgs, error) {
 				}
 			}
 		case len(arg) > 1 && arg[0] == '-':
-			// -abc は -a -b -c、値を取るオプションが途中にあれば残りをその値とする（-ofile）
 			for k := 1; k < len(arg); k++ {
 				spec := findShort(arg[k])
 				if spec == nil {
@@ -255,7 +246,6 @@ func slug(value string) string {
 	return s
 }
 
-// basenameWithoutMd は Node.js の path.posix.basename(p, '.md') と同じく、ファイル名から末尾の .md を除く。
 func basenameWithoutMd(p string) string {
 	if p == ".md" {
 		return ""
@@ -295,11 +285,9 @@ func readMermaidJS(file string) (*string, error) {
 
 type rendered struct {
 	html string
-	// 出力ファイル名の、ファイル名に続く部分
 	name string
 }
 
-// renderView は作業ツリーのファイルを差分なしで表示する。
 func renderView(root, relPath string, mermaidJS *string) (rendered, error) {
 	text, ok := git.ReadWorktreeFile(root, relPath)
 	if !ok {
@@ -314,7 +302,6 @@ func renderView(root, relPath string, mermaidJS *string) (rendered, error) {
 	return rendered{html: html, name: "worktree"}, err
 }
 
-// readVersion は版のファイル内容を返す（commit が nil なら作業ツリー）。ファイルがなければ nil。
 func readVersion(root string, commit *git.CommitInfo, relPath string) (*string, error) {
 	var text string
 	var ok bool
@@ -332,13 +319,11 @@ func readVersion(root string, commit *git.CommitInfo, relPath string) (*string, 
 	return &text, nil
 }
 
-// renderDiff は 2 つの版の差分を表示する（toRef が空なら作業ツリーと比較）。
 func renderDiff(root, relPath, fromRef, toRef string, mermaidJS *string) (rendered, error) {
 	from, err := git.ResolveCommit(root, fromRef)
 	if err != nil {
 		return rendered{}, err
 	}
-	// to が nil なら作業ツリー
 	var to *git.CommitInfo
 	toSha, toLogRef, name := "", "HEAD", from.Short+"-worktree"
 	if toRef != "" {
@@ -433,7 +418,6 @@ func run(opts *options) (string, error) {
 	return outPath, nil
 }
 
-// Main は markv を実行し、終了コードを返す（0: 成功、1: 実行時のエラー、2: 引数の誤り）。
 func Main(argv []string, stdout, stderr io.Writer) int {
 	opts, err := parseOptions(argv)
 	if err != nil {

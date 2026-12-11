@@ -1,4 +1,3 @@
-// Package assets は、生成する HTML に埋め込むブラウザ側のファイル（CSS と JavaScript）を持つ。
 package assets
 
 import _ "embed"

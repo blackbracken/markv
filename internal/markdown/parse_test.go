@@ -74,9 +74,7 @@ func TestParseInline(t *testing.T) {
 		{"snake_case_name と 2 * 3 * 4", "snake_case_name と 2 * 3 * 4"},
 		{`\*エスケープ\* &amp; &copy;`, "*エスケープ* &amp; ©"},
 		{"注釈[^1]", `注釈<sup class="fnref">[^1]</sup>`},
-		// 数値参照のサロゲートペアは 1 文字にまとめる
 		{"&#xD83D;&#xDE00; &#128512;", "😀 😀"},
-		// Object のプロパティ名は文字参照として扱わない
 		{"&constructor; &toString;", "&amp;constructor; &amp;toString;"},
 	}
 	for _, c := range cases {

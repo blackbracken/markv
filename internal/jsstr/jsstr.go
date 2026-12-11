@@ -1,5 +1,3 @@
-// Package jsstr は、JavaScript と同じ結果になる文字列処理（空白の判定、長さ、UTF-8 の復号）をまとめる。
-// 出力する HTML を以前の実装と同じにするため、JavaScript の仕様に合わせている。
 package jsstr
 
 import (
@@ -7,13 +5,10 @@ import (
 	"unicode/utf8"
 )
 
-// SpaceClass は、正規表現の文字クラスの中に書く JavaScript の \s と同じ文字の集合。
 const SpaceClass = `\t\n\v\f\r \x{a0}\x{1680}\x{2000}-\x{200a}\x{2028}\x{2029}\x{202f}\x{205f}\x{3000}\x{feff}`
 
-// Dot は、JavaScript の正規表現の .（s フラグなし）と同じく、改行類以外の 1 文字に一致する。
 const Dot = `[^\n\r\x{2028}\x{2029}]`
 
-// IsSpace は、JavaScript の \s と String.prototype.trim が空白とみなす文字かどうかを返す。
 func IsSpace(r rune) bool {
 	switch r {
 	case '\t', '\n', '\v', '\f', '\r', ' ', 0xa0, 0x1680, 0x2028, 0x2029, 0x202f, 0x205f, 0x3000, 0xfeff:
@@ -22,10 +17,8 @@ func IsSpace(r rune) bool {
 	return r >= 0x2000 && r <= 0x200a
 }
 
-// Trim は String.prototype.trim と同じ。
 func Trim(s string) string { return strings.TrimFunc(s, IsSpace) }
 
-// UTF16Len は JavaScript の String.prototype.length（UTF-16 の符号単位の数）を返す。
 func UTF16Len(s string) int {
 	n := 0
 	for _, r := range s {
@@ -38,7 +31,6 @@ func UTF16Len(s string) int {
 	return n
 }
 
-// RuneBefore は s[:i] の最後の文字を返す。なければ ok は false。
 func RuneBefore(s string, i int) (rune, bool) {
 	if i <= 0 {
 		return 0, false
@@ -47,7 +39,6 @@ func RuneBefore(s string, i int) (rune, bool) {
 	return r, true
 }
 
-// RuneAt は s[i:] の最初の文字を返す。なければ ok は false。
 func RuneAt(s string, i int) (rune, bool) {
 	if i >= len(s) {
 		return 0, false
@@ -56,8 +47,6 @@ func RuneAt(s string, i int) (rune, bool) {
 	return r, true
 }
 
-// DecodeUTF8 はバイト列を UTF-8 として復号する。不正なバイト列は WHATWG の規則で U+FFFD に置き換える
-// （Node.js がファイルやコマンドの出力を文字列にするときと同じ）。
 func DecodeUTF8(b []byte) string {
 	if utf8.Valid(b) {
 		return string(b)
@@ -111,7 +100,6 @@ func DecodeUTF8(b []byte) string {
 		if ok {
 			sb.Write(b[i:j])
 		} else {
-			// 不正なバイトは読み直す（WHATWG の Encoding Standard と同じ）
 			sb.WriteRune(utf8.RuneError)
 		}
 		i = j

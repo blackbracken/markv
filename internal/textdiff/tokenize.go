@@ -7,13 +7,11 @@ import (
 	"github.com/blackbracken/markv/internal/jsstr"
 )
 
-// Op は、同じ種類の変更が続くトークンの塊。
 type Op[T any] struct {
 	Type  ChangeType
 	Items []T
 }
 
-// coalesce は同じ種類の連続を 1 つにまとめ、変更の塊は「削除→追加」の順に並べる。
 func coalesce[T any](ops []Op[T]) []Op[T] {
 	var out []Op[T]
 	var del, ins []T
@@ -62,8 +60,6 @@ func changeLength[T any](ops []Op[T], from, step int, text func(T) string) int {
 	return total
 }
 
-// cleanup は、変更に挟まれたごく短い一致（助詞や空白など）を変更側に吸収し、
-// 細切れで読みにくい差分になるのを防ぐ。
 func cleanup[T any](input []Op[T], text func(T) string) []Op[T] {
 	ops := coalesce(input)
 	for changed := true; changed; {
@@ -99,8 +95,6 @@ func cleanup[T any](input []Op[T], text func(T) string) []Op[T] {
 	return ops
 }
 
-// DiffTokens はトークン列同士の差分を返す。sig が同じトークンを一致とみなす。
-// doCleanup が true なら、変更に挟まれた短い一致を変更側に吸収する。
 func DiffTokens[T any](a, b []T, sig, text func(T) string, doCleanup bool) []Op[T] {
 	keysA := make([]string, len(a))
 	for i, t := range a {
@@ -133,12 +127,10 @@ func DiffTokens[T any](a, b []T, sig, text func(T) string, doCleanup bool) []Op[
 	return cleanup(ops, text)
 }
 
-// HasChange は、差分に追加か削除が含まれるかを返す。
 func HasChange[T any](ops []Op[T]) bool {
 	return slices.ContainsFunc(ops, func(op Op[T]) bool { return op.Type != Eq })
 }
 
-// SimilarityOfOps は 0〜1 の類似度（一致した文字数の割合）を返す。
 func SimilarityOfOps[T any](ops []Op[T], text func(T) string) float64 {
 	eq, total := 0, 0
 	for _, op := range ops {
@@ -159,10 +151,8 @@ func SimilarityOfOps[T any](ops []Op[T], text func(T) string) float64 {
 	return float64(eq) / float64(total)
 }
 
-// Identity はトークンそのものを比較キー・テキストとして使うときの関数。
 func Identity(s string) string { return s }
 
-// TextSimilarity は 2 つの文章の、単語単位での類似度を返す。
 func TextSimilarity(a, b string) float64 {
 	if a == b {
 		return 1

@@ -1,4 +1,3 @@
-// Package sourcediff は、Markdown ソースの左右並びの差分と、行番号つきのソース表示の HTML を作る。
 package sourcediff
 
 import (
@@ -10,7 +9,6 @@ import (
 	"github.com/blackbracken/markv/internal/textdiff"
 )
 
-// Unlimited は、変更のない区間を折りたたまないときの context の値。
 const Unlimited = -1
 
 type line struct {
@@ -36,7 +34,6 @@ func splitLines(text string) []string {
 	return lines
 }
 
-// intraLine は行内の単語単位の差分をハイライトする。似ていなければ ok は false。
 func intraLine(oldText, newText string) (oldHTML, newHTML string, ok bool) {
 	ops := textdiff.DiffTokens(textdiff.SegmentWords(oldText), textdiff.SegmentWords(newText), textdiff.Identity, textdiff.Identity, true)
 	if textdiff.SimilarityOfOps(ops, textdiff.Identity) < 0.3 {
@@ -73,7 +70,6 @@ func buildRows(ops []textdiff.Op[string]) []diffRow {
 			}
 			continue
 		}
-		// 削除と追加の塊を左右に並べる
 		var del, ins []string
 		if op.Type == textdiff.Del {
 			del = op.Items
@@ -148,7 +144,6 @@ func renderRows(rows []diffRow) string {
 	return sb.String()
 }
 
-// ViewHTML は 1 つの版のソースを行番号つきで表示する（HTML の table。行番号は 1 列目）。
 func ViewHTML(text string) string {
 	lines := splitLines(text)
 	if len(lines) == 0 {
@@ -161,8 +156,6 @@ func ViewHTML(text string) string {
 	return `<table class="sd sd-single"><colgroup><col class="c-no"><col class="c-code"></colgroup><tbody>` + sb.String() + "</tbody></table>"
 }
 
-// DiffHTML は左右並びのソース差分（HTML の table）を作る。
-// context は変更の前後に表示する変更なし行の数（Unlimited なら折りたたまない）。
 func DiffHTML(oldText, newText string, context int) string {
 	ops := textdiff.DiffTokens(splitLines(oldText), splitLines(newText), textdiff.Identity, textdiff.Identity, false)
 	if !textdiff.HasChange(ops) {
@@ -184,7 +177,6 @@ func DiffHTML(oldText, newText string, context int) string {
 			i++
 		}
 		run := rows[start:i]
-		// 先頭と末尾の変更なし区間は、変更の側だけに文脈を残す
 		head, tail := context, context
 		if start == 0 {
 			head = 0

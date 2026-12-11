@@ -10,10 +10,8 @@ func TestSegmentWords(t *testing.T) {
 		in   string
 		want []string
 	}{
-		// 漢字・ひらがな・カタカナは 1 文字ずつ
 		{"今日は晴れです。", []string{"今", "日", "は", "晴", "れ", "で", "す", "。"}},
 		{"サーバー", []string{"サ", "ー", "バ", "ー"}},
-		// それ以外は Unicode の単語境界の規則（ICU と同じ結果）
 		{"foo:bar e.g. don't 3.14 1,000 a_b", []string{"foo:bar", " ", "e.g", ".", " ", "don't", " ", "3.14", " ", "1,000", " ", "a_b"}},
 		{"API連携 第3章", []string{"API", "連", "携", " ", "第", "3", "章"}},
 		{"Ｗｅｂ１２３", []string{"Ｗｅｂ１２３"}},
@@ -30,7 +28,6 @@ func TestSegmentWords(t *testing.T) {
 }
 
 func TestDiffTokensCleanup(t *testing.T) {
-	// 変更に挟まれた短い一致は変更側に吸収される
 	ops := DiffTokens(SegmentWords("変更前と変更後"), SegmentWords("旧版と新版"), Identity, Identity, true)
 	if len(ops) != 2 || ops[0].Type != Del || ops[1].Type != Ins {
 		t.Fatalf("unexpected ops: %#v", ops)

@@ -27,7 +27,6 @@ body {
   line-height: 1.7;
 }
 
-/* ---------------------------------------------------------------- header */
 header.top {
   position: sticky;
   top: 0;
@@ -83,7 +82,6 @@ h1.file { font-size: 18px; margin: 0; font-family: ui-monospace, SFMono-Regular,
 main { padding: 16px 24px 80vh; }
 .no-diff { color: var(--muted); }
 
-/* ---------------------------------------------------------------- rows */
 .row { position: relative; scroll-margin-top: 200px; border-left: 4px solid transparent; padding: 0 12px; }
 .row.st-added { background: var(--add-bg); border-left-color: var(--add-border); }
 .row.st-removed { background: var(--del-bg); border-left-color: var(--del-border); }
@@ -108,7 +106,6 @@ main { padding: 16px 24px 80vh; }
 body.only-changes .row.st-equal:not(.is-heading) { display: none; }
 body.only-changes .row.st-equal.is-heading { opacity: 0.6; }
 
-/* split view */
 .split-head, .view-split .row { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; }
 .split-head {
   position: sticky;
@@ -130,7 +127,6 @@ body.only-changes .row.st-equal.is-heading { opacity: 0.6; }
 }
 .view-split .row.nav-current { outline: 2px solid var(--accent); }
 
-/* ---------------------------------------------------------------- inline diff */
 ins.a { background: var(--add-strong); text-decoration: none; border-radius: 3px; padding: 0 1px; }
 del.d { background: var(--del-strong); text-decoration: line-through; text-decoration-color: rgba(164, 14, 38, 0.6); border-radius: 3px; padding: 0 1px; }
 .blk { border-left: 4px solid; padding: 0 10px; margin: 4px 0; }
@@ -146,7 +142,6 @@ pre .ln { display: block; padding-left: 8px; margin-left: -8px; }
 pre .ln-del { background: var(--del-bg); box-shadow: inset 3px 0 0 var(--del-border); }
 pre .ln-ins { background: var(--add-bg); box-shadow: inset 3px 0 0 var(--add-border); }
 
-/* ---------------------------------------------------------------- markdown */
 .md { padding: 1px 0; overflow-wrap: anywhere; }
 .md > :first-child { margin-top: 8px; }
 .md > :last-child { margin-bottom: 8px; }
@@ -182,7 +177,6 @@ pre .ln-ins { background: var(--add-bg); box-shadow: inset 3px 0 0 var(--add-bor
 .md .footnote-def { font-size: 13px; color: var(--muted); }
 .md a { color: var(--accent); }
 
-/* ---------------------------------------------------------------- mermaid */
 .mm-slot { margin: 0 0 12px; }
 .mm-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .mm-fig { margin: 0; border: 1px solid var(--border); border-radius: 6px; padding: 8px; background: #fff; min-width: 0; }
@@ -198,7 +192,6 @@ pre .ln-ins { background: var(--add-bg); box-shadow: inset 3px 0 0 var(--add-bor
 .mm-source-diff { margin-top: 6px; font-size: 13px; }
 .mm-source-diff summary { cursor: pointer; color: var(--muted); }
 
-/* ---------------------------------------------------------------- source diff */
 table.sd {
   width: 100%;
   border-collapse: collapse;
@@ -225,7 +218,6 @@ table.sd tr.nav-current td { box-shadow: inset 0 2px 0 var(--accent); }
   .mm-pair { grid-template-columns: 1fr; }
 }
 
-/* ---------------------------------------------------------------- review comments */
 button.comments-toggle { margin-left: auto; }
 button.comments-toggle, .cm-ui button {
   font: inherit;

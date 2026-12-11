@@ -1,4 +1,3 @@
-// Package git は、git コマンドを使ってファイルの内容やコミットの情報を取得する。
 package git
 
 import (
@@ -13,7 +12,6 @@ import (
 	"github.com/blackbracken/markv/internal/jsstr"
 )
 
-// CommitInfo はコミットの情報。
 type CommitInfo struct {
 	Sha     string
 	Short   string
@@ -22,7 +20,6 @@ type CommitInfo struct {
 	Date    string
 }
 
-// run は git をシェルを介さずに実行する（引数はそのまま渡るのでコマンド注入の余地がない）。
 func run(dir string, args ...string) (string, error) {
 	cmd := exec.Command("git", args...)
 	cmd.Dir = dir
@@ -39,7 +36,6 @@ func run(dir string, args ...string) (string, error) {
 	return jsstr.DecodeUTF8(stdout.Bytes()), nil
 }
 
-// RepoRoot はリポジトリのルートディレクトリを返す。
 func RepoRoot(dir string) (string, error) {
 	out, err := run(dir, "rev-parse", "--show-toplevel")
 	if err != nil {
@@ -48,7 +44,6 @@ func RepoRoot(dir string) (string, error) {
 	return jsstr.Trim(out), nil
 }
 
-// ToRepoPath は、指定されたファイルパスを、リポジトリルートからの POSIX 形式の相対パスに変換する。
 func ToRepoPath(dir, root, file string) (string, error) {
 	var rel string
 	if filepath.IsAbs(file) {
@@ -88,7 +83,6 @@ func parseCommitLine(line string) CommitInfo {
 	return CommitInfo{Sha: get(0), Short: get(1), Subject: get(2), Author: get(3), Date: get(4)}
 }
 
-// ResolveCommit はコミットの指定（ハッシュ、ブランチ、タグ、HEAD~3 など）をコミットの情報にする。
 func ResolveCommit(root, ref string) (CommitInfo, error) {
 	if ref == "" || strings.HasPrefix(ref, "-") {
 		return CommitInfo{}, errors.New("不正なコミット指定です: " + ref)
@@ -105,7 +99,6 @@ func ResolveCommit(root, ref string) (CommitInfo, error) {
 	return parseCommitLine(jsstr.Trim(out)), nil
 }
 
-// ReadFileAt はコミット時点のファイル内容を返す。存在しなければ ok は false。
 func ReadFileAt(root, sha, relPath string) (string, bool, error) {
 	spec := sha + ":" + relPath
 	typ, err := run(root, "cat-file", "-t", spec)
@@ -119,7 +112,6 @@ func ReadFileAt(root, sha, relPath string) (string, bool, error) {
 	return out, true, nil
 }
 
-// ReadWorktreeFile は作業ツリーのファイル内容を返す。読めなければ ok は false。
 func ReadWorktreeFile(root, relPath string) (string, bool) {
 	data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(relPath)))
 	if err != nil {
@@ -128,7 +120,6 @@ func ReadWorktreeFile(root, relPath string) (string, bool) {
 	return jsstr.DecodeUTF8(data), true
 }
 
-// FindRenamedFrom は、from→to の間でリネームされていれば旧パスを返す（toSha が空なら作業ツリーと比較）。
 func FindRenamedFrom(root, fromSha, toSha, newPath string) (string, error) {
 	args := []string{"diff", "-z", "--name-status", "-M", fromSha}
 	if toSha != "" {
@@ -160,7 +151,6 @@ func FindRenamedFrom(root, fromSha, toSha, newPath string) (string, error) {
 	return "", nil
 }
 
-// CommitsBetween は from..to の範囲でファイルに触れたコミットの一覧（新しい順）を返す。
 func CommitsBetween(root, fromSha, toRef string, paths []string) ([]CommitInfo, error) {
 	args := []string{"log", "--max-count=200", "--format=" + logFormat, "--date=format:%Y-%m-%d %H:%M", fromSha + ".." + toRef, "--"}
 	seen := map[string]bool{}

@@ -11,7 +11,6 @@ import (
 	"testing"
 )
 
-// gitEnv は、テスト用のリポジトリを作る git が利用者の設定（署名の強制など）に影響されないようにする環境変数
 var gitEnv = append(os.Environ(),
 	"GIT_CONFIG_GLOBAL=/dev/null",
 	"GIT_CONFIG_NOSYSTEM=1",
@@ -50,7 +49,6 @@ func (f fixture) commit(message string) {
 	f.git("commit", "-q", "-m", message)
 }
 
-// newFixture は 3 つのコミット（作成・更新・リネーム）を持つリポジトリを作る。
 func newFixture(t *testing.T) fixture {
 	f := fixture{t: t, dir: t.TempDir()}
 	f.git("init", "-q", "-b", "main")
@@ -66,7 +64,6 @@ func newFixture(t *testing.T) fixture {
 	return f
 }
 
-// run は markv を実行し、終了コードと出力した HTML を返す。
 func (f fixture) run(args ...string) (int, string) {
 	f.t.Helper()
 	out := filepath.Join(f.t.TempDir(), "out.html")
@@ -142,7 +139,6 @@ func TestDiffBetweenCommitsFollowsRename(t *testing.T) {
 	assertMatch(t, html, `<ins class="a">を更新しました</ins>`)
 	assertMatch(t, html, `"before":"flowchart TD\\n  A --> B"`)
 	assertMatch(t, html, `この範囲でファイルを変更したコミット（2 件）`)
-	// Mermaid は CDN から改ざん検知つきで読み込む
 	assertMatch(t, html, `<script src="https://cdn\.jsdelivr\.net/npm/mermaid@12\.3\.0/dist/mermaid\.min\.js" integrity="sha384-`)
 }
 
@@ -153,10 +149,8 @@ func TestEmbedsReviewData(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("exit code %d", code)
 	}
-	// 変更前・変更後のソースでの行範囲
 	assertMatch(t, html, `<div class="row st-equal is-heading" data-row="0" data-ol="1-1" data-nl="1-1">`)
 	assertMatch(t, html, `<div class="row st-added" data-row="\d+" data-nl="5-5">`)
-	// 該当箇所を示すためのソースは、script 要素を閉じられないようにエスケープして埋め込む
 	data, raw := pageData(t, html)
 	assertNoMatch(t, raw, `(?i)</script>`)
 	if data.Review.File != "docs/b.md" || data.Review.To != nil {
@@ -164,10 +158,9 @@ func TestEmbedsReviewData(t *testing.T) {
 	}
 	assertMatch(t, *data.Review.NewSource, `</script><script>alert\(1\)</script>`)
 	assertMatch(t, data.Review.StorageKey, `^markv:v1:docs/b\.md:[0-9a-f]{40}:worktree$`)
-	// ツールバーには指摘の一覧を開くボタンだけを置く（書き出しは一覧の中から）
 	assertMatch(t, html, `<button type="button" id="comments-toggle"[^>]*>指摘 <span class="count" id="comment-count">0</span></button>`)
 	assertNoMatch(t, html, `id="export-prompt"|class="legend"`)
-	assertMatch(t, html, `markv のレビュー指摘機能`)
+	assertMatch(t, html, `function buildPrompt\(`)
 }
 
 func TestViewWorktreeFile(t *testing.T) {
@@ -178,13 +171,10 @@ func TestViewWorktreeFile(t *testing.T) {
 		t.Fatalf("exit code %d", code)
 	}
 	assertMatch(t, html, `<title>docs/b\.md \(作業ツリー\)</title>`)
-	// すべて変更なしの行として描画し、指摘の位置を示すための行範囲は持つ
 	body := mainHTML(html)
 	assertMatch(t, body, `<div class="row st-equal" data-row="1" data-ol="3-3" data-nl="3-3"><div class="md"><p>作業中の内容。</p>`)
 	assertNoMatch(t, body, `st-added|st-removed|st-modified|<ins|<del`)
-	// ソースは行番号つきの 1 列の表
 	assertMatch(t, body, `(?s)<table class="sd sd-single">.*<td class="no">3</td><td class="code">作業中の内容。</td>`)
-	// タブはプレビューとソースだけで、変更箇所のナビゲーションは置かない
 	assertMatch(t, html, `data-view="inline" aria-selected="true">プレビュー</button>`)
 	assertMatch(t, html, `data-view="source" aria-selected="false">ソース</button>`)
 	assertNoMatch(t, html, `data-view="split"|id="only-changes"|id="next-change"|class="commits"`)
@@ -196,7 +186,6 @@ func TestViewWorktreeFile(t *testing.T) {
 	if *data.Review.NewSource != "# 設計\n\n作業中の内容。\n" || data.Review.StorageKey != "markv:v1:docs/b.md:view:worktree" {
 		t.Errorf("unexpected review: %+v", data.Review)
 	}
-	// 図がなくても mermaid は空の配列にする
 	assertMatch(t, raw, `^\{"mermaid":\[\],`)
 }
 
@@ -233,18 +222,15 @@ func TestWorktreeDiffWithoutCommit(t *testing.T) {
 
 func TestErrors(t *testing.T) {
 	f := newFixture(t)
-	// 存在しないファイル・コミット
 	if code, _ := f.run("docs/none.md"); code != 1 {
 		t.Errorf("missing file: exit code %d", code)
 	}
 	if code, _ := f.run("docs/b.md", "no-such-ref"); code != 1 {
 		t.Errorf("missing ref: exit code %d", code)
 	}
-	// オプションで始まるコミット指定は拒否する
 	if code, _ := f.run("docs/b.md", "--", "--output=/tmp/x"); code == 0 {
 		t.Error("option-like ref must be rejected")
 	}
-	// 引数が足りない・多すぎる、不明なオプション
 	for _, args := range [][]string{
 		{"--no-open"},
 		{"-w", "docs/b.md", "HEAD~1", "HEAD", "--no-open"},

@@ -9,30 +9,23 @@ import (
 	"github.com/blackbracken/markv/internal/textdiff"
 )
 
-// LineRange は元の Markdown ソースでの行範囲（1 始まり、両端を含む）。
 type LineRange [2]int
 
-// Row はトップレベルのブロック 1 つ分の描画結果（HTML）。
 type Row struct {
-	Status Status
-	// 「変更箇所のみ表示」でも文脈として残す見出し行か
-	Heading bool
-	Inline  string
-	Old     string
-	New     string
-	// 変更前のソースでの行範囲（変更前に存在しないブロックは nil）
+	Status   Status
+	Heading  bool
+	Inline   string
+	Old      string
+	New      string
 	OldLines *LineRange
-	// 変更後のソースでの行範囲（変更後に存在しないブロックは nil）
 	NewLines *LineRange
 }
 
-// MermaidEntry は Mermaid の図の変更前・変更後のソース（存在しない側は nil）。
 type MermaidEntry struct {
 	Before *string
 	After  *string
 }
 
-// DocumentDiff は文書の差分の描画結果。
 type DocumentDiff struct {
 	Rows    []Row
 	Mermaid []MermaidEntry
@@ -54,7 +47,7 @@ func kindOf(b *Block) string {
 func thresholdOf(kind string) float64 {
 	switch kind {
 	case "mermaid":
-		return 0 // 同じ位置の図同士は常に対にしてダイアグラム差分を見せる
+		return 0
 	case "table", "ol", "ul":
 		return 0.2
 	}
@@ -130,14 +123,12 @@ func footnoteHTML(label, inner string) string {
 	return `<div class="footnote-def"><sup>[^` + htmlutil.EscapeHTML(label) + "]</sup> " + inner + "</div>"
 }
 
-// mermaidSlot は、ブラウザ側で Mermaid の図を描画する場所。
 func mermaidSlot(index int, side string) string {
 	return `<div class="mm-slot" data-mm="` + strconv.Itoa(index) + `" data-side="` + side + `"></div>`
 }
 
 func ptr(s string) *string { return &s }
 
-// renderer は描画中に現れた Mermaid の図を集める。
 type renderer struct {
 	mermaid []MermaidEntry
 }
@@ -147,11 +138,6 @@ func (r *renderer) register(before, after *string) int {
 	return len(r.mermaid) - 1
 }
 
-// -----------------------------------------------------------------------------
-// 差分のないブロックの描画
-
-// plain は差分のないブロックを描画する。status（StatusEqual / StatusAdded / StatusRemoved）は
-// ブロックがどちらの版にあるかで、Mermaid の図を変更前・変更後のどちらとして登録するかに使う。
 func (r *renderer) plain(b *Block, status Status, tight bool) string {
 	switch b.Type {
 	case "heading":
@@ -192,7 +178,7 @@ func (r *renderer) plain(b *Block, status Status, tight bool) string {
 		return tableHTML(plainRow(b.Header, b.Align, "th", ""), body.String())
 	case "html":
 		return `<pre class="raw-html"><code>` + htmlutil.EscapeHTML(b.Value) + "</code></pre>"
-	default: // footnote
+	default:
 		return footnoteHTML(b.Label, r.plainBlocks(b.Children, status))
 	}
 }
@@ -234,9 +220,6 @@ func plainRow(row *TableRow, aligns []string, tag, className string) string {
 	return sb.String()
 }
 
-// -----------------------------------------------------------------------------
-// ブロック列の対応付け
-
 func (r *renderer) alignBlocks(olds, news []*Block) []aligned[*Block] {
 	opts := bySource(func(b *Block) string { return b.Source })
 	opts.kind = kindOf
@@ -271,7 +254,6 @@ func (r *renderer) renderRow(a aligned[*Block], tight bool) Row {
 		if t := r.modified(a.old, a.new, tight); t.Changed {
 			row.Inline, row.Old, row.New = t.Inline, t.Old, t.New
 		} else {
-			// ソースは違うが描画結果に差がない（書式の書き方だけ変わったなど）
 			html := r.plain(a.new, StatusEqual, tight)
 			row.Status, row.Inline, row.Old, row.New = StatusEqual, html, html, html
 		}
@@ -279,7 +261,6 @@ func (r *renderer) renderRow(a aligned[*Block], tight bool) Row {
 	return row
 }
 
-// blockList はネストしたブロック列（引用やリスト項目の中身）の差分を描画する。
 func (r *renderer) blockList(olds, news []*Block, tight bool) Triple {
 	var out Triple
 	for _, a := range r.alignBlocks(olds, news) {
@@ -294,9 +275,6 @@ func (r *renderer) blockList(olds, news []*Block, tight bool) Triple {
 	}
 	return out
 }
-
-// -----------------------------------------------------------------------------
-// 変更されたブロックの描画
 
 func (r *renderer) modified(o, n *Block, tight bool) Triple {
 	switch {
@@ -343,7 +321,6 @@ func (r *renderer) modified(o, n *Block, tight bool) Triple {
 			Changed: t.Changed || o.Label != n.Label,
 		}
 	}
-	// 対応付けられないほど違うブロックは「削除＋追加」として並べる
 	oldHTML := wrapBlock("blk-removed", r.plain(o, StatusRemoved, false))
 	newHTML := wrapBlock("blk-added", r.plain(n, StatusAdded, false))
 	return Triple{Inline: oldHTML + newHTML, Old: oldHTML, New: newHTML, Changed: true}
@@ -449,7 +426,6 @@ func (r *renderer) tableTriple(o, n *Block) (Triple, bool) {
 	}
 	placeholder := `<tr class="tr-placeholder">` + strings.Repeat("<td></td>", len(n.Header.Cells)) + "</tr>"
 
-	// pair は対応付けた行の組を、変更があればセル単位の差分として描画する。
 	pair := func(or, nr *TableRow, tag string) Triple {
 		cells := make([]Triple, len(nr.Cells))
 		changed := false
@@ -495,7 +471,6 @@ func (r *renderer) tableTriple(o, n *Block) (Triple, bool) {
 	}, true
 }
 
-// DiffDocuments は 2 つの版の差分を描画する。
 func DiffDocuments(oldDoc, newDoc *Doc) DocumentDiff {
 	r := &renderer{}
 	var rows []Row
@@ -505,7 +480,6 @@ func DiffDocuments(oldDoc, newDoc *Doc) DocumentDiff {
 	return DocumentDiff{Rows: rows, Mermaid: r.mermaid}
 }
 
-// RenderDocument は 1 つの版を差分なしで描画する（すべての行が変更なしになる）。
 func RenderDocument(doc *Doc) DocumentDiff {
 	r := &renderer{}
 	var rows []Row

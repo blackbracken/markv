@@ -1,4 +1,3 @@
-// Package page は、差分や 1 つの版を表示する単体の HTML ページを組み立てる。
 package page
 
 import (
@@ -12,53 +11,41 @@ import (
 	"github.com/blackbracken/markv/internal/sourcediff"
 )
 
-// Mermaid は jsDelivr から読み込む。Integrity は公式 npm レジストリの mermaid の tarball に含まれる
-// dist/mermaid.min.js から計算した値で、配信内容が改ざんされていればブラウザが実行を拒否する。
-// バージョンを上げるときは MermaidIntegrity も更新する。
 const (
 	MermaidVersion   = "12.3.0"
 	MermaidURL       = "https://cdn.jsdelivr.net/npm/mermaid@" + MermaidVersion + "/dist/mermaid.min.js"
 	MermaidIntegrity = "sha384-HHW54r639fK42Ip0coGF3mz8oSiGn0eEoWNTLs75X7H63pLSDBa0Tqs0RwGmLlXE"
 )
 
-// Side は比較する一方の版。
 type Side struct {
-	// nil は作業ツリー
 	Commit *git.CommitInfo
 	Path   string
 	Exists bool
 }
 
-// DiffInput は 2 つの版の差分を表示するページの入力。
 type DiffInput struct {
-	File    string
-	From    Side
-	To      Side
-	Commits []git.CommitInfo
-	// 変更前・変更後の Markdown ソース（ファイルがなければ nil）
-	OldText *string
-	NewText *string
-	// ローカルの mermaid.min.js の中身（指定時は CDN を使わず HTML に埋め込む）
+	File      string
+	From      Side
+	To        Side
+	Commits   []git.CommitInfo
+	OldText   *string
+	NewText   *string
 	MermaidJS *string
 }
 
-// ViewInput は 1 つの版をそのまま表示するページ（差分なし）の入力。
 type ViewInput struct {
-	File string
-	// 表示する版（ファイルが存在する版だけを渡す）
+	File      string
 	Side      Side
 	Text      string
 	MermaidJS *string
 }
 
-// mermaidData は Mermaid の図 1 つ分のデータ（ブラウザ側に JSON で渡す）。
 type mermaidData struct {
 	Before         *string `json:"before"`
 	After          *string `json:"after"`
 	SourceDiffHTML string  `json:"sourceDiffHtml"`
 }
 
-// toMermaidData は、変更された図にソースの差分を添える（図がなくても JSON では空の配列にする）。
 func toMermaidData(entries []markdown.MermaidEntry) []mermaidData {
 	out := make([]mermaidData, len(entries))
 	for i, e := range entries {
@@ -116,7 +103,6 @@ func rowClass(row markdown.Row) string {
 	return cls
 }
 
-// rowAttrs は行の属性。元のソースでの行範囲は、レビュー指摘の位置の特定に使う。
 func rowAttrs(row markdown.Row, i int) string {
 	rangeText := func(r *markdown.LineRange) string { return strconv.Itoa(r[0]) + "-" + strconv.Itoa(r[1]) }
 	oldLines, newLines := "", ""
@@ -230,17 +216,15 @@ func mermaidScript(mermaid []mermaidData, mermaidJS *string) string {
 }
 
 type viewTab struct {
-	name  string // inline / split / source
+	name  string
 	label string
 	html  string
 }
 
 type shell struct {
-	title string
-	// ヘッダーのうちツールバーより上の部分
-	header string
-	views  []viewTab
-	// 変更箇所のみ・前後の変更へ移動のコントロールを置くか
+	title        string
+	header       string
+	views        []viewTab
 	diffControls bool
 	data         any
 	mermaid      []mermaidData
@@ -319,15 +303,14 @@ type labels struct {
 }
 
 type review struct {
-	Mode      string     `json:"mode"`
-	File      string     `json:"file"`
-	OldPath   string     `json:"oldPath"`
-	From      *commitRef `json:"from"`
-	To        *commitRef `json:"to"`
-	OldSource *string    `json:"oldSource"`
-	NewSource *string    `json:"newSource"`
-	// 同じファイル・同じ比較範囲の HTML を開き直したときに指摘を引き継ぐためのキー
-	StorageKey string `json:"storageKey"`
+	Mode       string     `json:"mode"`
+	File       string     `json:"file"`
+	OldPath    string     `json:"oldPath"`
+	From       *commitRef `json:"from"`
+	To         *commitRef `json:"to"`
+	OldSource  *string    `json:"oldSource"`
+	NewSource  *string    `json:"newSource"`
+	StorageKey string     `json:"storageKey"`
 }
 
 type pageData struct {
@@ -343,7 +326,6 @@ func shaOrWorktree(side Side) string {
 	return "worktree"
 }
 
-// BuildDiff は 2 つの版の差分を表示するページを作る。
 func BuildDiff(input DiffInput) (string, error) {
 	oldText, newText := deref(input.OldText), deref(input.NewText)
 	diff := markdown.DiffDocuments(markdown.Parse(oldText), markdown.Parse(newText))
@@ -383,7 +365,6 @@ func BuildDiff(input DiffInput) (string, error) {
 	})
 }
 
-// BuildView は 1 つの版をそのまま表示するページを作る（指摘は差分のページと同じようにつけられる）。
 func BuildView(input ViewInput) (string, error) {
 	label := sideLabel(input.Side)
 	doc := markdown.RenderDocument(markdown.Parse(input.Text))

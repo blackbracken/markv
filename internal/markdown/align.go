@@ -5,7 +5,6 @@ import (
 	"github.com/blackbracken/markv/internal/textdiff"
 )
 
-// Status は対応付けの結果（行の状態）。値は HTML のクラス名にも使う。
 type Status string
 
 const (
@@ -15,7 +14,6 @@ const (
 	StatusModified Status = "modified"
 )
 
-// aligned は対応付けた 1 組。変更前・変更後のどちらかがない場合は、その側はゼロ値になる。
 type aligned[T any] struct {
 	status Status
 	old    T
@@ -23,17 +21,12 @@ type aligned[T any] struct {
 }
 
 type alignOptions[T any] struct {
-	// 完全一致の判定に使うキー
-	key func(T) string
-	// 「変更」として対にできる種類（段落同士、表同士など）
-	kind func(T) string
-	// 0〜1 の類似度
+	key        func(T) string
+	kind       func(T) string
 	similarity func(a, b T) float64
-	// この類似度以上なら「変更」として対にする
-	threshold func(kind string) float64
+	threshold  func(kind string) float64
 }
 
-// bySource は、元の Markdown ソースで対応付ける設定（種類の区別なし、類似度 0.3 以上を「変更」とする）。
 func bySource[T any](source func(T) string) alignOptions[T] {
 	key := func(item T) string { return jsstr.Trim(source(item)) }
 	return alignOptions[T]{
@@ -44,11 +37,8 @@ func bySource[T any](source func(T) string) alignOptions[T] {
 	}
 }
 
-// maxComparisons は類似度を計算する組み合わせ数の上限（巨大な書き換えで遅くならないようにする）。
 const maxComparisons = 4000
 
-// align は 2 つの列を対応付ける。
-// 完全一致は LCS で揃え、間に挟まれた削除・追加のうち種類が同じで似ているものを「変更」として対にする。
 func align[T any](olds, news []T, opts alignOptions[T]) []aligned[T] {
 	keysOld := make([]string, len(olds))
 	for i, item := range olds {
